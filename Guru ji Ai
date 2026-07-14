@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Low-Code Platform</title>
+  <style>
+    /* ─── reset & base ─── */
+    * {
+      box-sizing: border-box;
+      font-family: Inter, Arial, sans-serif;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      background: #f8fafc;
+      color: #020617;
+      overflow: hidden;
+    }
+
+    /* ─── panels ─── */
+    .sidebar, .props {
+      width: 240px;
+      padding: 12px;
+      border-right: 1px solid #e5e7eb;
+      background: #ffffff;
+      overflow-y: auto;
+      flex-shrink: 0;
+      height: 100vh;
+    }
+    .props {
+      border-right: none;
+      border-left: 1px solid #e5e7eb;
+    }
+    .sidebar h3, .props h3 {
+      margin-top: 0;
+      font-weight: 500;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+      color: #334155;
+    }
+
+    /* ─── canvas wrapper ─── */
+    .canvas {
+      flex: 1;
+      position: relative;
+      overflow: auto;
+      background: #f1f5f9;
+      height: 100vh;
+    }
+
+    /* ─── top bar ─── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px;
+      background: #ffffff;
+      border-bottom: 1px solid #e5e7eb;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+    .topbar select {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      background: white;
+      font-size: 13px;
+    }
+    .topbar button {
+      background: white;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 4px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .topbar button:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+    .topbar .spacer {
+      flex: 1;
+    }
+
+    /* ─── drop area (canvas) ─── */
+    .drop-area {
+      position: relative;
+      width: 100%;
+      min-height: 100%;
+      padding: 40px 40px 80px 40px;
+      background: #f8fafc;
+      transform-origin: 0 0;
+      transition: transform 0.1s ease;
+    }
+
+    /* ─── items ─── */
+    .item {
+      position: absolute;
+      min-width: 40px;
+      min-height: 28px;
+      padding: 6px 12px;
+      background: white;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+      font-size: 14px;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border 0.1s, box-shadow 0.1s;
+      word-break: break-word;
+      text-align: center;
+      line-height: 1.3;
+    }
+    .item:hover {
+      border-color: #94a3b8;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.04);
+    }
+    .item.selected {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.25);
+    }
+    .item img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+    .item ul {
+      margin: 0;
+      padding-left: 18px;
+      text-align: left;
+    }
+
+    /* ─── ghost (drag from sidebar) ─── */
+    .ghost {
+      position: fixed;
+      pointer-events: none;
+      background: #3b82f6;
+      color: white;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      opacity: 0.7;
+      transform: translate(-50%, -50%);
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    /* ─── components list ─── */
+    .component {
+      padding: 8px 12px;
+      margin: 6px 0;
+      background: #f1f5f9;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: grab;
+      border: 1px solid transparent;
+      transition: 0.1s;
+    }
+    .component:hover {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+    }
+
+    /* ─── props inputs ─── */
+    .props label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: #475569;
+      margin-top: 12px;
+      margin-bottom: 3px;
+    }
+    .props input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 13px;
+      background: white;
+    }
+    .props input[type="color"] {
+      padding: 2px;
+      height: 36px;
+    }
+    .props input:focus {
+      outline: 2px solid #3b82f6;
+      outline-offset: 1px;
+    }
+    .props .row {
+      display: flex;
+      gap: 8px;
+    }
+    .props .row > div {
+      flex: 1;
+    }
+
+    /* ─── preview mode ─── */
+    .hidden {
+      display: none !important;
+    }
+    .preview .item {
+      cursor: default;
+      border-color: #e2e8f0;
+    }
+    .preview .item:hover {
+      border-color: #e2e8f0;
+      box-shadow: none;
+    }
+    .preview .item.selected {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.25);
+    }
+  </style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar" id="sidebar">
+  <h3>🧩 Components</h3>
+  <div class="component" draggable="true" data-type="text">📄 Text</div>
+  <div class="component" draggable="true" data-type="button">🔘 Button</div>
+  <div class="component" draggable="true" data-type="input">✏️ Input</div>
+  <div class="component" draggable="true" data-type="image">🖼️ Image</div>
+  <div class="component" draggable="true" data-type="list">📋 List</div>
+  <hr style="margin:20px 0;border-color:#e5e7eb">
+  <button onclick="addPage()" style="width:100%;padding:8px;border-radius:8px;border:1px solid #d1d5db;background:white;cursor:pointer;font-size:13px;">➕ Add Page</button>
+</div>
+
+<!-- CANVAS -->
+<div class="canvas" id="canvasWrap">
+  <div class="topbar">
+    <select id="pageSelect" onchange="switchPage(this.value)"></select>
+    <button onclick="zoom(1.1)">🔍+</button>
+    <button onclick="zoom(0.9)">🔍−</button>
+    <button onclick="togglePreview()">👁️ Preview</button>
+    <span class="spacer"></span>
+    <span style="font-size:12px;color:#64748b;" id="pageInfo"></span>
+  </div>
+  <div class="drop-area" id="dropArea"></div>
+</div>
+
+<!-- PROPERTIES -->
+<div class="props" id="props">
+  <h3>⚙️ Properties</h3>
+  <label>Text</label>
+  <input id="pText" oninput="edit('text', this.value)">
+
+  <label>Color</label>
+  <input type="color" id="pColor" oninput="edit('color', this.value)">
+
+  <div class="row">
+    <div><label>Width</label><input type="number" id="pW" oninput="edit('w', this.value)"></div>
+    <div><label>Height</label><input type="number" id="pH" oninput="edit('h', this.value)"></div>
+  </div>
+  <div class="row">
+    <div><label>X</label><input type="number" id="pX" oninput="edit('x', this.value)"></div>
+    <div><label>Y</label><input type="number" id="pY" oninput="edit('y', this.value)"></div>
+  </div>
+
+  <label>Image URL</label>
+  <input id="pSrc" oninput="edit('src', this.value)">
+
+  <label>List items (comma)</label>
+  <input id="pItems" oninput="editList(this.value)">
+</div>
+
+<script>
+  // ───────────────────────── STATE ─────────────────────────
+  let pages = { Home: [] };
+  let currentPage = 'Home';
+  let selected = null;
+  let preview = false;
+  let scale = 1;
+  let dragTarget = null;
+  let offsetX = 0, offsetY = 0;
+  let ghost = null;
+  const grid = 20;
+
+  const area = document.getElementById('dropArea');
+  const pageSelect = document.getElementById('pageSelect');
+  const pText = document.getElementById('pText');
+  const pColor = document.getElementById('pColor');
+  const pW = document.getElementById('pW');
+  const pH = document.getElementById('pH');
+  const pX = document.getElementById('pX');
+  const pY = document.getElementById('pY');
+  const pSrc = document.getElementById('pSrc');
+  const pItems = document.getElementById('pItems');
+  const pageInfo = document.getElementById('pageInfo');
+
+  // ───────────────────────── HELPERS ─────────────────────────
+  function current() {
+    return pages[currentPage]?.find(c => c.id === selected) || null;
+  }
+
+  function generateId() {
+    return Date.now() + Math.random() * 1000;
+  }
+
+  // ───────────────────────── RENDER ─────────────────────────
+  function render() {
+    const items = pages[currentPage] || [];
+    area.innerHTML = '';
+    items.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'item' + (item.id === selected ? ' selected' : '');
+      el.dataset.id = item.id;
+      el.style.left = item.x + 'px';
+      el.style.top = item.y + 'px';
+      el.style.width = (item.w || 80) + 'px';
+      el.style.height = (item.h || 40) + 'px';
+      el.style.color = item.color || '#020617';
+      el.style.background = item.bg || '#ffffff';
+      el.style.borderColor = item.id === selected ? '#3b82f6' : '#cbd5e1';
+
+      // content
+      if (item.type === 'image' && item.src) {
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.alt = 'image';
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'contain';
+        el.appendChild(img);
+      } else if (item.type === 'list' && item.items?.length) {
+        const ul = document.createElement('ul');
+        item.items.forEach(t => {
+          const li = document.createElement('li');
+          li.textContent = t;
+          ul.appendChild(li);
+        });
+        el.appendChild(ul);
+      } else if (item.type === 'button') {
+        const btn = document.createElement('button');
+        btn.textContent = item.text || 'Button';
+        btn.style.background = 'none';
+        btn.style.border = 'none';
+        btn.style.color = 'inherit';
+        btn.style.font = 'inherit';
+        btn.style.cursor = 'pointer';
+        btn.style.padding = '4px 8px';
+        el.appendChild(btn);
+        el.style.padding = '4px 8px';
+      } else if (item.type === 'input') {
+        const inp = document.createElement('input');
+        inp.placeholder = item.text || 'Input';
+        inp.style.border = '1px solid #cbd5e1';
+        inp.style.borderRadius = '4px';
+        inp.style.padding = '4px 8px';
+        inp.style.width = '100%';
+        inp.style.background = 'white';
+        el.appendChild(inp);
+        el.style.padding = '4px';
+      } else {
+        // text or default
+        el.textContent = item.text || 'Text';
+      }
+
+      area.appendChild(el);
+    });
+
+    // update props panel
+    const c = current();
+    if (c) {
+      pText.value = c.text ?? '';
+      pColor.value = c.color || '#020617';
+      pW.value = c.w ?? 80;
+      pH.value = c.h ?? 40;
+      pX.value = c.x ?? 0;
+      pY.value = c.y ?? 0;
+      pSrc.value = c.src || '';
+      pItems.value = (c.items || []).join(', ');
+    } else {
+      pText.value = '';
+      pColor.value = '#020617';
+      pW.value = 80;
+      pH.value = 40;
+      pX.value = 0;
+      pY.value = 0;
+      pSrc.value = '';
+      pItems.value = '';
+    }
+
+    pageInfo.textContent = `${currentPage} · ${items.length} items`;
+  }
+
+  // ───────────────────────── PAGES ─────────────────────────
+  function refreshPages() {
+    pageSelect.innerHTML = '';
+    Object.keys(pages).forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p;
+      opt.textContent = p;
+      if (p === currentPage) opt.selected = true;
+      pageSelect.appendChild(opt);
+    });
+  }
+
+  function addPage() {
+    const name = 'Page' + (Object.keys(pages).length + 1);
+    pages[name] = [];
+    currentPage = name;
+    selected = null;
+    refreshPages();
+    render();
+  }
+
+  function switchPage(p) {
+    currentPage = p;
+    selected = null;
+    render();
+  }
+
+  // ───────────────────────── EDIT ─────────────────────────
+  function edit(prop, val) {
+    const c = current();
+    if (!c) return;
+    if (prop === 'w' || prop === 'h' || prop === 'x' || prop === 'y') {
+      c[prop] = parseFloat(val) || 0;
+    } else if (prop === 'color') {
+      c.color = val;
+    } else {
+      c[prop] = val;
+    }
+    render();
+  }
+
+  function editList(v) {
+    const c = current();
+    if (!c) return;
+    c.items = v.split(',').map(s => s.trim()).filter(Boolean);
+    render();
+  }
+
+  // ───────────────────────── DRAG FROM SIDEBAR ─────────────────────────
+  document.querySelectorAll('.component').forEach(c => {
+    c.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('type', c.dataset.type);
+    });
+  });
+
+  area.addEventListener('dragover', e => {
+    e.preventDefault();
+    if (!ghost) {
+      ghost = document.createElement('div');
+      ghost.className = 'ghost';
+      document.body.appendChild(ghost);
+    }
+    const r = area.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    ghost.style.left = e.clientX + 'px';
+    ghost.style.top = e.clientY + 'px';
+    ghost.textContent = '📌 drop';
+  });
+
+  area.addEventListener('dragleave', e => {
+    if (ghost) {
+      ghost.remove();
+      ghost = null;
+    }
+  });
+
+  area.addEventListener('drop', e => {
+    e.preventDefault();
+    if (ghost) {
+      ghost.remove();
+      ghost = null;
+    }
+    const type = e.dataTransfer.getData('type');
+    if (!type) return;
+
+    const rect = area.getBoundingClientRect();
+    let x = e.clientX - rect.left;
+    let y = e.clientY - rect.top;
+    x = Math.round(x / grid) * grid;
+    y = Math.round(y / grid) * grid;
+
+    const newItem = {
+      id: generateId(),
+      type: type,
+      x: x,
+      y: y,
+      w: type === 'image' ? 120 : 80,
+      h: type === 'image' ? 90 : 40,
+      text: type === 'text' ? 'Text' : type === 'button' ? 'Button' : type === 'input' ? 'Input' : type === 'list' ? 'List' : '',
+      color: '#020617',
+      bg: '#ffffff',
+      src: type === 'image' ? 'https://picsum.photos/seed/'+Math.random()+'/120/90' : '',
+      items: type === 'list' ? ['item 1', 'item 2'] : []
+    };
+    pages[currentPage].push(newItem);
+    selected = newItem.id;
+    render();
+  });
+
+  // ───────────────────────── DRAG EXISTING (mousedown) ─────────────────────────
+  area.addEventListener('mousedown', e => {
+    const el = e.target.closest('.item');
+    if (!el || preview) return;
+    selected = Number(el.dataset.id);
+    const c = current();
+    if (!c) return;
+    const r = el.getBoundingClientRect();
+    offsetX = e.clientX - r.left;
+    offsetY = e.clientY - r.top;
+    dragTarget = c;
+    render(); // highlight
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!dragTarget) return;
+    const r = area.getBoundingClientRect();
+    let x = e.clientX - r.left - offsetX;
+    let y = e.clientY - r.top - offsetY;
+    dragTarget.x = Math.round(x / grid) * grid;
+    dragTarget.y = Math.round(y / grid) * grid;
+    render();
+  });
+
+  document.addEventListener('mouseup', () => {
+    dragTarget = null;
+  });
+
+  // ───────────────────────── ZOOM ─────────────────────────
+  function zoom(f) {
+    scale = Math.min(Math.max(scale * f, 0.3), 3);
+    area.style.transform = `scale(${scale})`;
+    area.style.transformOrigin = '0 0';
+  }
+
+  // ───────────────────────── PREVIEW ─────────────────────────
+  function togglePreview() {
+    preview = !preview;
+    document.getElementById('sidebar').classList.toggle('hidden', preview);
+    document.getElementById('props').classList.toggle('hidden', preview);
+    document.getElementById('canvasWrap').classList.toggle('preview', preview);
+    render();
+  }
+
+  // ───────────────────────── INIT ─────────────────────────
+  // seed with some demo items
+  pages.Home = [
+    { id: generateId(), type: 'text', x: 40, y: 40, w: 140, h: 40, text: 'Hello, world!', color: '#0f172a', bg: '#ffffff' },
+    { id: generateId(), type: 'button', x: 40, y: 100, w: 120, h: 44, text: 'Click me', color: '#ffffff', bg: '#3b82f6' },
+    { id: generateId(), type: 'image', x: 220, y: 40, w: 140, h: 100, src: 'https://picsum.photos/seed/1/140/100', color: '#020617', bg: '#ffffff' },
+    { id: generateId(), type: 'list', x: 420, y: 40, w: 150, h: 110, items: ['Apple', 'Banana', 'Cherry'], color: '#020617', bg: '#ffffff' }
+  ];
+  selected = pages.Home[0].id;
+  refreshPages();
+  render();
+  area.style.transform = 'scale(1)';
+</script>
+</body>
+</html>
